@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lab Inventory Manager</title>
+    <!-- Tailwind CSS CDN (versi ringan) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-gray-100 font-sans">
+    <div class="max-w-6xl mx-auto px-4 py-6">
+      <!-- Judul sesuai gambar -->
+      <h1 class="text-2xl font-bold">Lab Inventory Manager</h1>
+      <!-- FORM INPUT sederhana -->
+      <div class="bg-white border border-gray-300 rounded-md p-4 mt-4 shadow-sm">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Nama Perangkat</label>
+            <input type="text" id="deviceName" placeholder="Nama Perangkat (PC/ROUTER)" class="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Link Foto JPG</label>
+            <input type="url" id="imageUrl" placeholder="Link Foto JPG (piscum photos)" class="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Kategori</label>
+            <select id="category" class="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white">
+              <option value="PC">PC</option>
+              <option value="Laptop">Laptop</option>
+              <option value="Networking">Networking</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Status</label>
+            <select id="status" class="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white">
+              <option value="Baik">Baik</option>
+              <option value="Rusak">Rusak</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-4">
+          <button id="saveBtn" class="bg-green-500 hover:bg-green-600 text-white text-sm font-medium px-5 py-2 rounded-md shadow">Simpan ke stok</button>
+        </div>
+      </div>
+
+      <!-- FILTER Tombol (mirip gambar: Semua, PC, Laptop, Networking) -->
+      <div class="mt-6 flex flex-wrap gap-2 border-b border-gray-200 pb-2">
+        <button data-filter="Semua" class="filter-btn px-4 py-1.5 text-sm rounded-md bg-blue-600 text-white">Semua</button>
+        <button data-filter="PC" class="filter-btn px-4 py-1.5 text-sm rounded-md bg-gray-200 text-gray-800 hover:bg-gray-300">PC</button>
+        <button data-filter="Laptop" class="filter-btn px-4 py-1.5 text-sm rounded-md bg-gray-200 text-gray-800 hover:bg-gray-300">Laptop</button>
+        <button data-filter="Networking" class="filter-btn px-4 py-1.5 text-sm rounded-md bg-gray-200 text-gray-800 hover:bg-gray-300">Networking</button>
+      </div>
+      <div class="text-right text-xs text-gray-500 mt-1" id="itemCounter">0 item</div>
+
+      <!-- DAFTAR KARTU (gallery sederhana) -->
+      <div id="inventoryGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-5">
+        <div class="col-span-full text-center text-gray-400 py-8">Memuat data...</div>
+      </div>
+    </div>
+
+    <script>
+      // ---------- DATA & PERSISTENCE ----------
+      let inventory = [];
+      let currentFilter = 'Semua';
+
+      function loadData() {
+        const stored = localStorage.getItem('labInventoryManager');
+        if (stored) {
+          inventory = JSON.parse(stored);
+        }
+        if (!inventory.length) {
+          inventory = [
+            { id: Date.now() + 1, name: 'Lenovo', imageUrl: 'https://picsum.photos/id/9/5000/3269', category: 'Laptop', status: 'Baik' },
+            { id: Date.now() + 2, name: 'MikroTik', imageUrl: 'https://picsum.photos/id/9/5000/3269', category: 'Networking', status: 'Rusak' },
+            { id: Date.now() + 3, name: 'PC', imageUrl: 'https://picsum.photos/id/9/5000/3269', category: 'PC', status: 'Baik' },
+          ];
+          saveToLocal();
+        }
+      }
+      function saveToLocal() {
+        localStorage.setItem('labInventoryManager', JSON.stringify(inventory));
+      }
+
+      function renderGallery() {
+        let filtered = [];
+        if (currentFilter === 'Semua') filtered = [...inventory];
+        else filtered = inventory.filter((item) => item.category === currentFilter);
+
+        document.getElementById('itemCounter').innerText = `${filtered.length} item ${currentFilter !== 'Semua' ? '(kategori ' + currentFilter + ')' : ''}`;
+
+        const grid = document.getElementById('inventoryGrid');
+        if (filtered.length === 0) {
+          grid.innerHTML = `<div class="col-span-full text-center text-gray-400 py-8">Tidak ada perangkat dalam kategori ini.</div>`;
+          return;
+        }
+
+        let cards = '';
+        for (let item of filtered) {
+          const statusBadge = item.status === 'Baik' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+          cards += `
+          <div class="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm">
+            <img class="w-full h-36 object-cover bg-gray-100" src="${item.imageUrl}" alt="${item.name}" onerror="this.src='https://placehold.co/400x150?text=No+Image'">
+            <div class="p-3">
+              <div class="flex justify-between items-start">
+                <h3 class="font-semibold text-gray-800 text-sm">${escapeHtml(item.name)}</h3>
+                <span class="text-xs px-2 py-0.5 rounded-full ${statusBadge}">${item.status}</span>
+              </div>
+              <div class="mt-1 text-xs text-gray-500">${item.category}</div>
+              <button class="delete-btn mt-1 bg-red-600 text-xs text-white rounded px-2 py-1 w-full" data-id="${item.id}">Hapus</button>
+            </div>
+          </div>
+        `;
+        }
+        grid.innerHTML = cards;
+        document.querySelectorAll('.delete-btn').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const id = parseInt(btn.getAttribute('data-id'));
+            if (confirm('Hapus perangkat ini?')) {
+              inventory = inventory.filter((i) => i.id !== id);
+              saveToLocal();
+              renderGallery();
+            }
+          });
+        });
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function (m) {
+          if (m === '&') return '&amp;';
+          if (m === '<') return '&lt;';
+          if (m === '>') return '&gt;';
+          return m;
+        });
+      }
+
+      function addDevice() {
+        const name = document.getElementById('deviceName').value.trim();
+        let imageUrl = document.getElementById('imageUrl').value.trim();
+        const category = document.getElementById('category').value;
+        const status = document.getElementById('status').value;
+
+        if (name === '') {
+          alert('Nama perangkat wajib diisi');
+          return false;
+        }
+        if (imageUrl === '') {
+          alert('Link foto tidak boleh kosong.');
+          return false;
+        }
+        if (!imageUrl.startsWith('http://') && !imageUrl.startsWith('https://')) {
+          alert('URL harus diawali http:// atau https://');
+          return false;
+        }
+
+        const newDevice = {
+          id: Date.now(),
+          name: name,
+          imageUrl: imageUrl,
+          category: category,
+          status: status,
+        };
+        inventory.push(newDevice);
+        saveToLocal();
+        renderGallery();
+        document.getElementById('deviceName').value = '';
+        document.getElementById('imageUrl').value = '';
+        return true;
+      }
+
+      function setupFilters() {
+        const btns = document.querySelectorAll('.filter-btn');
+        btns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const filterVal = btn.getAttribute('data-filter');
+            currentFilter = filterVal;
+            btns.forEach((b) => {
+              if (b.getAttribute('data-filter') === currentFilter) {
+                b.classList.remove('bg-gray-200', 'text-gray-800', 'hover:bg-gray-300');
+                b.classList.add('bg-blue-600', 'text-white');
+              } else {
+                b.classList.remove('bg-blue-600', 'text-white');
+                b.classList.add('bg-gray-200', 'text-gray-800', 'hover:bg-gray-300');
+              }
+            });
+            renderGallery();
+          });
+        });
+      }
+
+      function init() {
+        loadData();
+        renderGallery();
+        setupFilters();
+        document.getElementById('saveBtn').addEventListener('click', (e) => {
+          e.preventDefault();
+          addDevice();
+        });
+      }
+      init();
+    </script>
+  </body>
+</html>
+s
